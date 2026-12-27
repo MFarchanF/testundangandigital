@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undangan Pernikahan</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Karla:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f7faf6;--teks:#183229;--pandan:#173f35;--kunyit:#e0a526;--garis:#c5d5cb;--kotak:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f231e;--teks:#e6efe9;--pandan:#1d4a3e;--garis:#355a4c;--kotak:#163029}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--teks);font:16px/1.6 Karla,sans-serif}
+h1,h2{font-family:'Cormorant Garamond',serif;font-weight:600;line-height:1.15}
+header{background:var(--pandan);color:#f7faf6;text-align:center;padding:64px 20px 48px;border-radius:0 0 50% 50%/0 0 90px 90px}
+h1{font-size:clamp(3rem,13vw,5.5rem);margin:12px 0}
+h2{font-size:2rem;margin:48px 0 12px}
+main{max-width:520px;margin:auto;padding:0 20px 64px}
+.acara{text-align:center}
+.btn{display:inline-block;background:var(--kunyit);color:#1c2b12;border:0;border-radius:6px;padding:12px 20px;font:700 1rem Karla,sans-serif;text-decoration:none;cursor:pointer}
+.btn:disabled{opacity:.6}
+label{display:block;margin:14px 0 4px;font-weight:700}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--garis);border-radius:6px;background:var(--kotak);color:var(--teks);font:inherit}
+.jebakan{position:absolute;left:-9999px}
+#daftar{list-style:none;padding:0;max-height:420px;overflow-y:auto}
+#daftar li{border-bottom:1px solid var(--garis);padding:12px 0;overflow-wrap:anywhere}
+#daftar small{margin-left:8px;opacity:.75}
+</style>
+</head>
+<body>
+<header>
+  <p>Dengan memohon rahmat Allah SWT, kami mengundang Anda ke pernikahan</p>
+  <h1 id="mempelai"></h1>
+  <p id="tanggal"></p>
+</header>
+<main>
+  <section class="acara">
+    <h2>Akad dan resepsi</h2>
+    <p id="waktu"></p>
+    <p id="lokasi"></p>
+    <a class="btn" id="kalender" target="_blank" rel="noopener">Simpan ke Google Calendar</a>
+  </section>
+
+  <h2>Konfirmasi kehadiran</h2>
+  <form id="form">
+    <label for="nama">Nama</label>
+    <input id="nama" name="nama" maxlength="60" required>
+    <label for="hadir">Kehadiran</label>
+    <select id="hadir" name="hadir" required>
+      <option value="">Pilih</option>
+      <option>Hadir</option>
+      <option>Tidak Hadir</option>
+    </select>
+    <label for="pesan">Pesan dan doa</label>
+    <textarea id="pesan" name="pesan" rows="3" maxlength="300"></textarea>
+    <input class="jebakan" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p><button class="btn" id="kirim">Kirim konfirmasi</button></p>
+    <p id="status" role="status"></p>
+  </form>
+
+  <h2>Ucapan tamu</h2>
+  <ul id="daftar"></ul>
+</main>
+<script>
+// === UBAH BAGIAN INI ===
+const CONFIG = {
+  api: '',  // URL Web App Apps Script (berakhiran /exec)
+  mempelai: 'Nama & Nama',
+  mulai: '2027-02-14T09:00',   // waktu WIB
+  selesai: '2027-02-14T13:00',
+  lokasi: 'Nama gedung, alamat lengkap',
+  tampilkanStatus: true        // false = "Hadir/Tidak Hadir" tidak tampil publik
+};
+
+const $ = id => document.getElementById(id);
+const awal = new Date(CONFIG.mulai + '+07:00');
+const format = opsi => awal.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', ...opsi });
+
+document.title = 'Undangan Pernikahan ' + CONFIG.mempelai;
+$('mempelai').textContent = CONFIG.mempelai;
+$('tanggal').textContent = format({ weekday:'long', day:'numeric', month:'long', year:'numeric' });
+$('waktu').textContent = `Pukul ${CONFIG.mulai.slice(11)} – ${CONFIG.selesai.slice(11)} WIB`;
+$('lokasi').textContent = CONFIG.lokasi;
+
+const ringkas = t => t.replace(/[-:]/g, '') + '00';
+$('kalender').href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+  action: 'TEMPLATE',
+  text: 'Pernikahan ' + CONFIG.mempelai,
+  dates: ringkas(CONFIG.mulai) + '/' + ringkas(CONFIG.selesai),
+  ctz: 'Asia/Jakarta',
+  location: CONFIG.lokasi
+});
+
+function tampilkan(data) {
+  // textContent: teks tamu tidak pernah dijalankan sebagai HTML
+  $('daftar').replaceChildren(...data.map(d => {
+    const li = document.createElement('li');
+    const nama = document.createElement('b');
+    nama.textContent = d.nama;
+    li.append(nama);
+    if (CONFIG.tampilkanStatus) {
+      const s = document.createElement('small');
+      s.textContent = d.hadir;
+      li.append(s);
+    }
+    const p = document.createElement('div');
+    p.textContent = d.pesan;
+    li.append(p);
+    return li;
+  }));
+  if (!data.length) $('daftar').textContent = 'Belum ada ucapan. Jadilah yang pertama.';
+}
+
+async function muat() {
+  if (!CONFIG.api) return tampilkan([]);
+  try {
+    tampilkan(await (await fetch(CONFIG.api)).json());
+  } catch {
+    $('daftar').textContent = 'Ucapan gagal dimuat. Muat ulang halaman.';
+  }
+}
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!CONFIG.api) {
+    $('status').textContent = 'Belum tersambung: isi CONFIG.api terlebih dahulu.';
+    return;
+  }
+  $('kirim').disabled = true;
+  $('status').textContent = 'Mengirim…';
+  try {
+    const res = await fetch(CONFIG.api, { method:'POST', body:new URLSearchParams(new FormData(e.target)) });
+    if (!(await res.json()).ok) throw new Error();
+    e.target.reset();
+    $('status').textContent = 'Konfirmasi terkirim. Terima kasih.';
+    muat();
+  } catch {
+    $('status').textContent = 'Gagal mengirim. Periksa koneksi lalu coba lagi.';
+  }
+  $('kirim').disabled = false;
+});
+
+muat();
+</script>
+</body>
+</html>
