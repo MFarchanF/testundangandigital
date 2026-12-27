@@ -141,6 +141,7 @@ main>section{transition:opacity .9s,transform .9s}
     <button>Kirim</button>
   </form>
   <p id="status" role="status"></p>
+  <p id="rekap"></p>
   <div id="daftar"></div>
 </section>
 <section class="blok">
@@ -222,7 +223,9 @@ form.elements.nama.value = new URLSearchParams(location.search).get('to') || '';
 
 async function muat() {
   try {
-    const data = await (await fetch(API)).json();
+    const hasil = await (await fetch(API)).json();
+    const data = hasil.data;
+    document.getElementById('rekap').textContent = `✓ ${hasil.hadir} Hadir · ✕ ${hasil.tidak} Tidak Hadir`;
     daftar.replaceChildren(...data.map(d => {
       const kartu = document.createElement('div');
       const nama = document.createElement('b');
@@ -230,7 +233,9 @@ async function muat() {
       kartu.className = 'kartu';
       nama.textContent = d.nama;
       isi.textContent = d.ucapan;
-      kartu.append(nama, isi);
+      const label = document.createElement('small');
+      label.textContent = ' · ' + d.kehadiran;
+      kartu.append(nama, label, isi);
       return kartu;
     }));
   } catch {
